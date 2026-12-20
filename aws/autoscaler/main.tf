@@ -10,7 +10,7 @@ locals {
 
 module "eks-cluster-autoscaler" {
   source  = "lablabs/eks-cluster-autoscaler/aws"
-  version = "2.2.0"
+  version = "6.1.0"
 
   cluster_name                     = var.cluster_name
   cluster_identity_oidc_issuer     = var.cluster_oidc_issuer_url
