@@ -39,6 +39,9 @@ module "eks" {
 
       ami_type = "AL2023_x86_64_STANDARD"
 
+      enable_monitoring              = true
+      use_latest_ami_release_version = false
+
       block_device_mappings = {
         xvda = {
           device_name = "/dev/xvda"
