@@ -4,10 +4,10 @@ locals {
 
 module "eks" {
   source  = "terraform-aws-modules/eks/aws"
-  version = "20.37.2"
+  version = "21.30.2"
 
-  cluster_name    = var.cluster_name
-  cluster_version = var.kubernetes_version
+  name               = var.cluster_name
+  kubernetes_version = var.kubernetes_version
 
   enable_irsa = true
 
@@ -20,24 +20,9 @@ module "eks" {
 
 
   # https://docs.aws.amazon.com/eks/latest/userguide/control-plane-logs.html
-  cluster_enabled_log_types = ["api", "scheduler", "controllerManager"]
+  enabled_log_types = ["api", "scheduler", "controllerManager"]
 
-  cluster_endpoint_public_access = true
-
-  eks_managed_node_group_defaults = {
-    ami_type = "AL2023_x86_64_STANDARD"
-
-    block_device_mappings = {
-      xvda = {
-        device_name = "/dev/xvda"
-        ebs = {
-          volume_size           = 50
-          volume_type           = "gp3"
-          delete_on_termination = true
-        }
-      }
-    }
-  }
+  endpoint_public_access = true
 
   eks_managed_node_groups = {
     deployment_v2 = {
@@ -52,14 +37,37 @@ module "eks" {
         max_unavailable_percentage = 50
       }
 
+      ami_type = "AL2023_x86_64_STANDARD"
+
+      enable_monitoring              = true
+      use_latest_ami_release_version = false
+
+      block_device_mappings = {
+        xvda = {
+          device_name = "/dev/xvda"
+          ebs = {
+            volume_size           = 50
+            volume_type           = "gp3"
+            delete_on_termination = true
+          }
+        }
+      }
+
+      metadata_options = {
+        http_endpoint               = "enabled"
+        http_tokens                 = "required"
+        http_put_response_hop_limit = 2
+      }
+
       instance_types = var.instance_types
       capacity_type  = var.capacity_type
     }
   }
 
-  cluster_addons = {
+  addons = {
     coredns = {
       preserve      = true
+      most_recent   = false
       addon_version = var.coredns_version
 
       timeouts = {
@@ -68,15 +76,17 @@ module "eks" {
       }
     }
     kube-proxy = {
+      most_recent   = false
       addon_version = var.kube_proxy_version
     }
     vpc-cni = {
+      most_recent          = false
       addon_version        = var.vpc_cni_version
       configuration_values = var.enable_network_policy ? jsonencode({ enableNetworkPolicy = "true" }) : null
     }
   }
 
-  create_kms_key            = false
-  enable_kms_key_rotation   = false
-  cluster_encryption_config = {}
+  create_kms_key          = false
+  enable_kms_key_rotation = false
+  encryption_config       = null
 }

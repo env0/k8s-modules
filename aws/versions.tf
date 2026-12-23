@@ -1,9 +1,9 @@
 terraform {
-  required_version = ">= 1.3.2"
+  required_version = ">= 1.8"
 
   required_providers {
-    aws        = ">= 5.95.0, < 6.0.0"
-    helm       = ">= 2.13.0, < 3.0.0"
+    aws        = ">= 6.59.0, < 7.0.0"
+    helm       = ">= 3.0.0, < 4.0.0"
     kubernetes = "< 4.0.0"
   }
 }

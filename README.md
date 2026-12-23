@@ -14,7 +14,7 @@ Use them as-is, pick single submodules, or fork the repository and adjust them.
 
 Pin every module source to a release tag with `?ref=<tag>`.
 Use the [latest release](https://github.com/env0/k8s-modules/releases/latest).
-The examples below use `v1.2.0`.
+The examples below use `v2.0.0`.
 
 ## Bootstrap a self-hosted agent on AWS
 
@@ -23,7 +23,7 @@ The agent stores the deployment state and working directory with [env zero-hoste
 
 ### Prerequisites
 
-- Terraform >= 1.3.2 or OpenTofu.
+- Terraform >= 1.8 or OpenTofu >= 1.8.
 - AWS credentials that can create a VPC, EKS, IAM roles and Auto Scaling settings.
 - AWS CLI v2 and `bash` on the machine that runs Terraform. The providers use `aws eks get-token`, and the `autoscaler` submodule runs `aws autoscaling` commands.
 - An env zero organization API key, set in `ENV0_API_KEY` and `ENV0_API_SECRET`. See [API keys](https://docs.envzero.com/guides/admin-guide/user-role-and-team-management/api-keys).
@@ -39,7 +39,7 @@ terraform {
     }
     helm = {
       source  = "hashicorp/helm"
-      version = ">= 2.13.0, < 3.0.0"
+      version = ">= 3.0.0, < 4.0.0"
     }
     random = {
       source  = "hashicorp/random"
@@ -57,7 +57,7 @@ variable "cluster_name" {
 }
 
 module "cluster" {
-  source = "github.com/env0/k8s-modules//aws?ref=v1.2.0"
+  source = "github.com/env0/k8s-modules//aws?ref=v2.0.0"
 
   region       = var.region
   cluster_name = var.cluster_name
@@ -68,10 +68,10 @@ module "cluster" {
 provider "env0" {}
 
 provider "helm" {
-  kubernetes {
+  kubernetes = {
     host                   = module.cluster.cluster_endpoint
     cluster_ca_certificate = base64decode(module.cluster.cluster_certificate_authority_data)
-    exec {
+    exec = {
       api_version = "client.authentication.k8s.io/v1beta1"
       command     = "aws"
       args        = ["eks", "get-token", "--cluster-name", module.cluster.cluster_name, "--region", var.region]
@@ -108,15 +108,16 @@ resource "helm_release" "env0_agent" {
   create_namespace = true
   timeout          = 600
 
-  set_sensitive {
-    name  = "agentAccessToken"
-    value = env0_agent_secret.this.secret
-  }
-
-  set_sensitive {
-    name  = "env0StateEncryptionKey"
-    value = base64encode(random_password.state_encryption_key.result)
-  }
+  set_sensitive = [
+    {
+      name  = "agentAccessToken"
+      value = env0_agent_secret.this.secret
+    },
+    {
+      name  = "env0StateEncryptionKey"
+      value = base64encode(random_password.state_encryption_key.result)
+    },
+  ]
 }
 ```
 
@@ -235,6 +236,12 @@ Node replacement evicts the pods on the old nodes. A deployment pod that is runn
 
 ### Upgrade from v1.2.0
 
+- The module needs Terraform >= 1.8 (or OpenTofu >= 1.8), the AWS provider v6 and the Helm provider v3. In your root module, allow `hashicorp/aws` `>= 6.59.0, < 7.0.0` and `hashicorp/helm` `>= 3.0.0, < 4.0.0`, and move to the Helm provider v3 syntax: `kubernetes = {` and `exec = {` in the `provider "helm"` block, and list attributes such as `set_sensitive = [{ ... }]` in `helm_release` instead of repeated blocks. Run `terraform init -upgrade`.
+- The EKS module moves to v21 and the cluster autoscaler module to v6. The plan replaces no cluster, node group or launch template. It does:
+  - destroy the EKS module's `custom` IAM policy (EKS Auto Mode permissions, unused here) and its attachment;
+  - detach `AmazonEKSVPCResourceController` from the cluster role. Only security groups for pods and Windows nodes use it;
+  - recreate the cluster autoscaler IAM policy and its attachment, because its description changes. The autoscaler has no AWS permissions for a few seconds during the apply;
+  - add a node security group rule for port 10251.
 - The module no longer installs Calico. The Amazon VPC CNI enforces network policies instead: set `enable_network_policy = true`. See [Move from Calico to VPC CNI network policies](#move-from-calico-to-vpc-cni-network-policies).
 - `enable_calico`, `calico_docker_hub_credentials` and the `aws/calico` submodule are removed. Terraform fails with "Unsupported argument" until you remove them from your configuration.
 - New optional input `cluster_autoscaler_image_tag`, for Kubernetes 1.36. See [Kubernetes and autoscaler versions](#kubernetes-and-autoscaler-versions).
@@ -287,7 +294,7 @@ For example, to create only the EFS CSI driver and StorageClass:
 
 ```terraform
 module "csi_driver" {
-  source = "github.com/env0/k8s-modules//aws/csi-driver?ref=v1.2.0"
+  source = "github.com/env0/k8s-modules//aws/csi-driver?ref=v2.0.0"
 
   cluster_name      = "my-cluster"
   efs_id            = var.efs_id
