@@ -76,10 +76,12 @@ module "eks" {
       }
     }
     kube-proxy = {
-      most_recent   = false
-      addon_version = var.kube_proxy_version
+      before_compute = true
+      most_recent    = false
+      addon_version  = var.kube_proxy_version
     }
     vpc-cni = {
+      before_compute       = true
       most_recent          = false
       addon_version        = var.vpc_cni_version
       configuration_values = var.enable_network_policy ? jsonencode({ enableNetworkPolicy = "true" }) : null
@@ -89,4 +91,14 @@ module "eks" {
   create_kms_key          = false
   enable_kms_key_rotation = false
   encryption_config       = null
+}
+
+moved {
+  from = module.eks.aws_eks_addon.this["kube-proxy"]
+  to   = module.eks.aws_eks_addon.before_compute["kube-proxy"]
+}
+
+moved {
+  from = module.eks.aws_eks_addon.this["vpc-cni"]
+  to   = module.eks.aws_eks_addon.before_compute["vpc-cni"]
 }
