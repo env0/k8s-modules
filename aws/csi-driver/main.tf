@@ -6,13 +6,13 @@ locals {
 }
 
 module "efs_csi_role" {
-  source  = "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts-eks"
+  source  = "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts"
   version = "~> 6.0"
 
-  create_role = true
-  role_name   = local.role_name
+  name            = local.role_name
+  use_name_prefix = false
 
-  role_policy_arns = {
+  policies = {
     "AmazonEKS_CSI_EFS_Policy" = "arn:aws:iam::aws:policy/service-role/AmazonEFSCSIDriverPolicy"
   }
 
@@ -25,6 +25,11 @@ module "efs_csi_role" {
       ]
     }
   }
+}
+
+moved {
+  from = module.efs_csi_role.aws_iam_role_policy_attachment.this["AmazonEKS_CSI_EFS_Policy"]
+  to   = module.efs_csi_role.aws_iam_role_policy_attachment.additional["AmazonEKS_CSI_EFS_Policy"]
 }
 
 resource "helm_release" "kubernetes_efs_csi_driver" {
@@ -43,7 +48,7 @@ resource "helm_release" "kubernetes_efs_csi_driver" {
           create = true
           name   = local.controller_service_account_name
           annotations = {
-            "eks.amazonaws.com/role-arn" = module.efs_csi_role.iam_role_arn
+            "eks.amazonaws.com/role-arn" = module.efs_csi_role.arn
           }
         }
       }
@@ -52,7 +57,7 @@ resource "helm_release" "kubernetes_efs_csi_driver" {
           create = true
           name   = local.node_service_account_name
           annotations = {
-            "eks.amazonaws.com/role-arn" = module.efs_csi_role.iam_role_arn
+            "eks.amazonaws.com/role-arn" = module.efs_csi_role.arn
           }
         }
       }
