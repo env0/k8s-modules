@@ -4,6 +4,6 @@ terraform {
   required_providers {
     google     = "< 9.0.0"
     kubernetes = "< 4.0.0"
-    helm       = ">= 2.17.0, < 3.0.0"
+    helm       = "< 4.0.0"
   }
 }
